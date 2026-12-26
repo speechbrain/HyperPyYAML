@@ -296,3 +296,45 @@ def test_load_hyperpyyaml(tmpdir):
 
     assert loaded_yaml_1.get('k1') == 'new_v1'  # 'v1' is overridden by 'new_v1
     assert loaded_yaml_1['k2'].get('k1') is None  # no unexpected key inserted to the included yaml file
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        "model: !new:types.SimpleNamespace {old_argument: 1}",
+        "model: {old_argument: 1}",
+        "model: disabled",
+    ],
+)
+def test_yaml_override_replaces_a_different_constructor(base):
+    from collections import Counter
+
+    from hyperpyyaml import load_hyperpyyaml
+
+    recipe = base + "\nsample_count: 3"
+    override = "model: !new:collections.Counter {samples: !ref <sample_count>}"
+
+    parameters = load_hyperpyyaml(recipe, overrides=override)
+
+    assert isinstance(parameters["model"], Counter)
+    assert parameters["model"] == Counter(samples=3)
+    assert parameters["sample_count"] == 3
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"model": {"samples": 3}},
+        "model: !new:collections.Counter {samples: 3}",
+    ],
+)
+def test_yaml_override_keeps_arguments_for_the_same_constructor(override):
+    from collections import Counter
+
+    from hyperpyyaml import load_hyperpyyaml
+
+    parameters = load_hyperpyyaml(
+        "model: !new:collections.Counter {other_samples: 2}", overrides=override
+    )
+
+    assert parameters["model"] == Counter(samples=3, other_samples=2)
