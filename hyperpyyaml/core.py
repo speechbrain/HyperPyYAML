@@ -783,8 +783,14 @@ def recursive_update(d, u, must_match=False):
     # e.g. d = {"a":1}, u = {"a": {"b": 2 }}
     for k, v in u.items():
         if isinstance(v, collections.abc.Mapping) and k in d:
-            recursive_update(d.get(k, {}), v)
-        elif must_match and k not in d:
+            current = d[k]
+            tag = getattr(getattr(v, "tag", None), "value", None) or ""
+            current_tag = getattr(getattr(current, "tag", None), "value", None)
+            if not tag.startswith("!new:") or tag == current_tag:
+                recursive_update(current, v)
+                continue
+            # A different constructor needs its own tag and arguments.
+
+        if must_match and k not in d:
             raise KeyError(f"Override '{k}' not found in: {[key for key in d.keys()]}")
-        else:
-            d[k] = v
+        d[k] = v
